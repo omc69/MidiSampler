@@ -9,7 +9,7 @@ import soundfile as sf
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
+    QAbstractItemDelegate, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout,
     QHeaderView, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMainWindow, QProgressBar,
     QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
@@ -322,6 +322,12 @@ class MainWindow(QMainWindow):
         return Patch(name, _parse_bank(bank), _parse_program(program),
                      bool(active) and active.checkState() == Qt.CheckState.Checked)
 
+    def _commit_open_edit(self) -> None:
+        """Übernimmt eine offene Zelle; unter macOS nimmt ein Klick auf einen Knopf ihr nicht den Fokus."""
+        for editor in self.patch_table.viewport().findChildren(QLineEdit):
+            self.patch_table.commitData(editor)
+            self.patch_table.closeEditor(editor, QAbstractItemDelegate.EndEditHint.NoHint)
+
     def _update_summary(self) -> None:
         s = self.settings()
         self.levels.setText("→ " + ", ".join(map(str, velocities(s))))
@@ -385,6 +391,7 @@ class MainWindow(QMainWindow):
         self.stop_button.setEnabled(running)
 
     def _valid_settings(self) -> Settings | None:
+        self._commit_open_edit()
         s = replace(self.settings(), folder=str(self._root()))
         errors = validate(s)
         if errors:
@@ -453,6 +460,7 @@ class MainWindow(QMainWindow):
         Sf2Dialog(self._root() / "Samples", self).exec()
 
     def closeEvent(self, event) -> None:
+        self._commit_open_edit()
         self._stop.set()
         if self.worker:
             self.worker.wait()

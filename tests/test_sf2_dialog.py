@@ -110,3 +110,12 @@ def test_cancelled_save_dialog_does_nothing(dialog, monkeypatch):
     monkeypatch.setattr(sf2_dialog.QFileDialog, "getSaveFileName", lambda *a, **k: ("", ""))
     dialog.export_button.click()
     assert dialog.worker is None
+
+
+def test_added_suffix_never_overwrites_silently(dialog, tmp_path, monkeypatch):
+    existing = tmp_path / "Set.v2.sf2"
+    existing.write_bytes(b"alt")
+    save_to(monkeypatch, tmp_path / "Set.v2")
+    dialog.export_button.click()
+    assert dialog.worker is None
+    assert existing.read_bytes() == b"alt" and "Set.v2.sf2" in dialog.message.text()

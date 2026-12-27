@@ -1,3 +1,5 @@
+import threading
+
 import numpy as np
 import pytest
 
@@ -96,6 +98,7 @@ def stream(monkeypatch):
         {"name": "Lautsprecher", "max_input_channels": 0},
         {"name": "Interface", "max_input_channels": 2}])
     monkeypatch.setattr(devices.sd, "InputStream", FakeStream)
+    monkeypatch.setattr(devices, "START_TIMEOUT", 0.05, raising=False)
 
 
 def test_audio_in_records_only_between_start_and_stop(stream):
@@ -125,3 +128,13 @@ def test_audio_open_failure_is_device_error(stream, monkeypatch):
     monkeypatch.setattr(devices.sd, "InputStream", broken)
     with pytest.raises(DeviceError, match="Interface"):
         AudioIn("Interface", 48000, 2).__enter__()
+
+
+def test_recording_waits_for_slow_input(stream, monkeypatch):
+    monkeypatch.setattr(devices, "START_TIMEOUT", 5, raising=False)
+    with AudioIn("Interface", 48000, 2) as audio:
+        timer = threading.Timer(0.1, FakeStream.last.feed, (0.1,))
+        timer.start()
+        audio.start()
+        assert audio.level == pytest.approx(0.1)  # erster Block kam vor dem Mitschnitt
+        timer.join()

@@ -30,7 +30,7 @@ class FakeMidi:
 class FakeAudio:
     """Liefert je Aufnahme den nächsten Pegel, danach immer den letzten."""
 
-    def __init__(self, log, levels=(0.5,), frames=4410):
+    def __init__(self, log, levels=(0.5,), frames=136_710):
         self.log, self.levels, self.frames, self.count = log, list(levels), frames, 0
 
     def start(self):
@@ -153,3 +153,28 @@ def test_test_note_uses_first_active_patch(tmp_path, monkeypatch):
     s = settings(tmp_path, patches=[Patch("X", 0, 9, enabled=False), Patch("B", 2, 5)])
     play_test_note(s, FakeMidi(log))
     assert log == ["select 2 5", "on", "off"]
+
+
+def test_dropout_during_note_is_not_saved(tmp_path):
+    class Dropout(FakeAudio):
+        def stop(self):
+            data = super().stop()
+            return data[:22_050] if self.count == 2 else data
+    log = []
+    with pytest.raises(DeviceError) as caught:
+        start(settings(tmp_path), log, Dropout(log))
+    assert [p.name for p in tmp_path.rglob("*.wav")] == ["Piano_60_1.wav"]
+    assert "1 fertige" in str(caught.value) and "Piano" in str(caught.value)
+
+
+def test_noisy_input_is_still_trimmed(tmp_path):
+    class Noisy(FakeAudio):
+        def stop(self):
+            data = super().stop()
+            data[:] = 0.002 * np.random.default_rng(1).uniform(-1, 1, data.shape)  # -54 dBFS
+            data[8820:52_920] += 0.5
+            return data
+    log = []
+    result, _ = start(settings(tmp_path, velo_start=127), log, Noisy(log))
+    (written,) = result.folders[0].iterdir()
+    assert sf.info(written).frames == pytest.approx(44_100 + 2 * 220, abs=5)

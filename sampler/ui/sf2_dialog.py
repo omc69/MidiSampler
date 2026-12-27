@@ -113,6 +113,10 @@ class Sf2Dialog(QDialog):
         path = Path(chosen)
         if path.suffix.lower() != ".sf2":
             path = path.with_name(path.name + ".sf2")
+            if path.exists():  # der Speicherdialog hat nur nach dem Namen ohne Endung gefragt
+                self.message.setText(f"{path} existiert schon. Wähle einen anderen Namen oder "
+                                     "gib ihn mit der Endung .sf2 ein, um die Datei zu ersetzen.")
+                return
         name, runs = self.name.text(), self.selected_runs()
         self.message.clear()
         self.worker = Worker(lambda report: write_sf2(

@@ -1,7 +1,11 @@
 """Zugriff auf MIDI-Ausgang und Audio-Eingang."""
+import threading
+
 import numpy as np
 import rtmidi
 import sounddevice as sd
+
+START_TIMEOUT = 5  # s, so lange darf ein Eingang (z. B. Bluetooth) zum Anlaufen brauchen
 
 
 class DeviceError(Exception):
@@ -104,6 +108,7 @@ class AudioIn:
         self._blocks = []
         self._recording = False
         self._stream = None
+        self._running = threading.Event()
         self.level = 0.0
 
     def __enter__(self):
@@ -125,10 +130,12 @@ class AudioIn:
 
     def _receive(self, data, frames, time, status) -> None:
         self.level = float(np.max(np.abs(data)))
+        self._running.set()
         if self._recording:
             self._blocks.append(data.copy())
 
     def start(self) -> None:
+        self._running.wait(START_TIMEOUT)
         self._blocks = []
         self._recording = True
 

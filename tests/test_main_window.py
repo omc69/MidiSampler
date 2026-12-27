@@ -2,6 +2,7 @@ import threading
 
 import numpy as np
 import pytest
+from PySide6.QtWidgets import QLineEdit
 
 from sampler import devices, session
 from sampler.audio import write_wav
@@ -186,3 +187,26 @@ def test_sf2_button_opens_dialog_for_samples_folder(make, tmp_path, monkeypatch)
     monkeypatch.setattr(main_window, "Sf2Dialog", FakeDialog)
     make().sf2_button.click()
     assert opened == [tmp_path / "Samples"]
+
+
+def type_into(window, column, text):
+    """Tippt in eine Zelle, ohne die Eingabe mit Enter abzuschließen."""
+    window.patch_table.editItem(window.patch_table.item(0, column))
+    window.patch_table.viewport().findChild(QLineEdit).setText(text)
+
+
+def test_open_table_edit_is_used_for_recording(make, app, monkeypatch):
+    seen = []
+    monkeypatch.setattr(session, "run", lambda s, *_: seen.append(s.patches) or Result())
+    window = make()
+    type_into(window, 1, "Neu")
+    window.start_button.click()
+    finish(app, window)
+    assert seen == [[Patch("Neu", 0, 0)]]
+
+
+def test_open_table_edit_is_saved_on_close(make, tmp_path):
+    window = make()
+    type_into(window, 3, "12")
+    window.close()
+    assert load_settings(tmp_path / "config.ini").patches == [Patch("Piano", 0, 11)]

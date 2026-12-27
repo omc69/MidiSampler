@@ -214,3 +214,15 @@ def test_progress(tmp_path):
     write_sf2(tmp_path / "a.sf2", "A", [make_run(tmp_path, "P", (60, 61))],
               lambda done, total: seen.append((done, total)))
     assert seen == [(1, 2), (2, 2)]
+
+
+def test_skips_silent_and_damaged_audio(tmp_path):
+    run = make_run(tmp_path, "P", (60,))
+    sf.write(run.folder / "P_64_127.wav", np.zeros(1000), 44100)
+    noise = np.random.default_rng(1).uniform(-0.5, 0.5, 200_000)
+    whole = tmp_path / "whole.flac"
+    sf.write(whole, noise, 44100)
+    (run.folder / "P_67_127.wav").write_bytes(whole.read_bytes()[:100_000])
+    result = write_sf2(tmp_path / "a.sf2", "A", [load_run(run.folder)])
+    assert sorted(result.skipped) == ["P/P_64_127.wav", "P/P_67_127.wav"]
+    assert Riff(tmp_path / "a.sf2").zones(0)[1][0][0] == (KEY, span(0, 127))

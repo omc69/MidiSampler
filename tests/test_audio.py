@@ -54,3 +54,11 @@ def test_finish_without_normalize_only_converts(tmp_path):
     assert sf.info(path).subtype == "PCM_16"
     assert peak(sf.read(path, dtype="float32", always_2d=True)[0]) == pytest.approx(0.25, abs=1e-3)
     assert [p.name for p in tmp_path.iterdir()] == ["a.wav"]
+
+
+def test_trim_threshold_follows_noise_but_stays_capped():
+    signal = np.full((1000, 1), 0.004, "float32")   # -48 dBFS
+    assert len(trim(signal, SR)) == 1000
+    assert len(trim(signal, SR, noise=0.003)) == 0
+    louder = np.full((1000, 1), 0.01, "float32")    # -40 dBFS, Nachklang im Vorlauf
+    assert len(trim(louder, SR, noise=0.5)) == 1000

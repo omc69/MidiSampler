@@ -10,6 +10,7 @@ from typing import Literal
 import numpy as np
 import soundfile as sf
 
+from .audio import peak
 from .library import Run, Sample
 
 MAX_BYTES = 2 ** 32 - 1     # RIFF speichert Größen mit 32 Bit
@@ -23,6 +24,7 @@ _NO_VELOCITY_VOLUME = struct.pack("<HHhHH", 0x0502, 48, 0, 0, 0)
 _MONO, _RIGHT, _LEFT = 1, 2, 4
 _GAP = 46                   # vorgeschriebene Nullwerte nach jedem Sample
 _MIN_FRAMES = 48
+_SILENCE = 10 ** (-80 / 20)  # leiser als -80 dBFS gilt eine Datei als stumm
 _BLOCK = 65536
 _UMLAUTS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "Ä": "Ae", "Ö": "Oe", "Ü": "Ue",
                           "ß": "ss"})
@@ -81,12 +83,23 @@ def _usable(run: Run, skipped: list[str]) -> list[tuple[Sample, sf._SoundFileInf
         except (sf.SoundFileError, OSError):
             info = None
         key = (sample.note, sample.velocity)
-        if info is None or not info.frames or key in seen:
+        if info is None or key in seen or not _has_sound(sample.path):
             skipped.append(f"{run.name}/{sample.path.name}")
             continue
         seen.add(key)
         result.append((sample, info))
     return result
+
+
+def _has_sound(path: Path) -> bool:
+    """Liest die ganze Datei, damit Schäden vor dem Schreiben auffallen."""
+    loudest = 0.0
+    try:
+        for block in sf.blocks(path, blocksize=_BLOCK, dtype="float32", always_2d=True):
+            loudest = max(loudest, peak(block))
+    except (sf.SoundFileError, OSError):
+        return False
+    return loudest > _SILENCE
 
 
 def _check_limits(presets) -> None:

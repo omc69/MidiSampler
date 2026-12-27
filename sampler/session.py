@@ -13,6 +13,7 @@ from .settings import Patch, Settings, notes, velocities
 _LEAD_IN = 0.1        # Vorlauf der Aufnahme vor Note-On
 _PATCH_PAUSE = 0.5    # Zeit, die der Synth zum Umschalten bekommt
 _CLIPPED = 0.999
+_MAX_MISSING = 0.25   # s, fehlt mehr Ton, gab es einen Aussetzer
 _SILENT_LIMIT = 8     # so viele völlig stille Aufnahmen ab Beginn, dann Abbruch
 
 _NO_SIGNAL = ("Es kommt kein Audiosignal an. Prüfe Audio-Eingang und Kabel sowie unter "
@@ -77,7 +78,8 @@ def run(s: Settings, midi, audio, on_progress: Callable[[Progress], None],
                     data = _record(s, midi, audio, note, velocity, wait)
                     if stop.is_set():
                         break
-                    if not len(data):
+                    missing = seconds_per_sample(s) - len(data) / s.samplerate
+                    if not len(data) or missing > _MAX_MISSING:
                         raise DeviceError("Der Audio-Eingang liefert keine Daten mehr.")
                     done += 1
                     level = peak(data)
@@ -87,7 +89,8 @@ def run(s: Settings, midi, audio, on_progress: Callable[[Progress], None],
                     path = sample_path(folder, patch.name, note, velocity)
                     if level >= _CLIPPED:
                         result.clipped.append(path.stem)
-                    data = trim(data, s.samplerate)
+                    noise = peak(data[:int(_LEAD_IN * s.samplerate)])
+                    data = trim(data, s.samplerate, noise)
                     if not len(data):
                         result.silent.append(path.stem)
                         continue
@@ -103,6 +106,12 @@ def run(s: Settings, midi, audio, on_progress: Callable[[Progress], None],
         result.stopped = stop.is_set()
         if not result.stopped:
             report(patch, note, velocity)
+    except (DeviceError, OSError) as error:
+        if not result.folders:
+            raise
+        folders = ", ".join(map(str, result.folders))
+        raise DeviceError(f"{error}\n{result.files} fertige Samples bleiben erhalten: "
+                          f"{folders}") from error
     finally:
         midi.panic()
     return result
