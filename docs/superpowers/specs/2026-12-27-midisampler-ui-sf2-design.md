@@ -5,7 +5,9 @@ Stand: 2026-12-27
 ## Absicht
 
 Das vorhandene Python-Skript `midisampler.py` wird aufgeräumt, erhält eine
-benutzerfreundliche Oberfläche und exportiert komplette Sets als SF2.
+benutzerfreundliche Oberfläche. Hauptzweck ist das Sampeln in WAV-Dateien.
+SF2 ist eine Option: Später lassen sich alle oder ausgewählte
+Sample-Durchgänge in einem separaten Schritt zu einer SF2 zusammenfassen.
 Der Nutzer hat ausdrücklich entschieden: alten Code optimieren, Python-UI,
 Arbeit im bestehenden Projektordner.
 
@@ -13,8 +15,9 @@ Arbeit im bestehenden Projektordner.
 
 - Bedienung ohne Bearbeiten der `config.ini`
 - Aufnahme inklusive Ausklang nach Note-Off
-- Mehrere Patches als ein Set aufnehmen, Umschaltung per Bank/Program Change
-- Ein Set ergibt eine SF2-Datei, jeder Patch ein eigenes Preset
+- Mehrere Patches am Stück aufnehmen, Umschaltung per Bank/Program Change
+- Jeder Durchgang bleibt als eigener WAV-Ordner erhalten
+- Optional: beliebig viele Durchgänge in eine SF2, jeder ein eigenes Preset
 - Vorhandene Ordner mit `Patch_Note_Velocity.wav` in SF2 umwandeln
 
 ## Nicht-Ziele in Version 1
@@ -45,6 +48,8 @@ Arbeit im bestehenden Projektordner.
 - WAV mit 16 oder 24 Bit, Mono oder Stereo, Samplerate einstellbar.
 - Stopp bricht sauber ab, sendet Note-Off und All Notes Off und behält
   fertige Samples.
+- Ein neuer Durchgang überschreibt nie einen alten: Enthält der Patch-Ordner
+  schon WAVs, entsteht `Patch (2)`, `Patch (3)` und so weiter.
 
 ### Oberfläche (ein Fenster)
 - Auswahl von MIDI-Out, MIDI-Kanal und Audio-In nach Namen, Pegelanzeige, Testnote
@@ -52,13 +57,15 @@ Arbeit im bestehenden Projektordner.
 - Tastenbereich mit Schrittweite, Velocity-Stufen, Notenlänge, Ausklang
 - Start, Stopp, Fortschritt mit aktueller Note und Restzeit
 - Liste der Samples zum Anhören
-- WAV-Ordner laden, als SF2 exportieren
+- Eigener Dialog „SF2 erstellen“: listet alle Durchgänge im Samples-Ordner,
+  Auswahl per Häkchen, weitere Ordner hinzufügbar
 - Aufnahme und Export laufen außerhalb des UI-Threads
 - Fehlende Geräte und Fehler erscheinen als verständliche Meldung
 
-### SF2-Export
+### SF2-Export (optional, unabhängig von der Aufnahme)
+- Presets werden in Listenreihenfolge nummeriert (Bank 0, Program 0 aufwärts)
 - Eigener Schreiber für SoundFont 2.01, 16 Bit, ohne externe Programme
-- Je Patch ein Preset und ein Instrument, je Sample eine Zone (Stereo: zwei)
+- Je Durchgang ein Preset und ein Instrument, je Sample eine Zone (Stereo: zwei)
 - Tastenzonen lückenlos: die Grenze liegt mittig zwischen den Grundtönen
 - Velocity-Zonen lückenlos: ein Sample gilt von der vorigen Stufe + 1 bis zur
   eigenen Velocity, die unterste ab 0, die oberste bis 127
