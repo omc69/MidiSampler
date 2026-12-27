@@ -35,6 +35,16 @@ Aufnahme stumm.
 Die Dateien liegen unter `Samples/Hersteller/Gerät/Patch/Patch_Note_Velocity.wav`.
 Ein neuer Durchgang überschreibt keinen alten, sondern landet in `Patch (2)` usw.
 
+## Optional: alles in eine SF2
+
+„SF2 erstellen…“ listet alle Durchgänge im Samples-Ordner. Jeder angehakte wird ein
+Preset in einer gemeinsamen SF2-Datei (16 Bit), weitere Ordner lassen sich hinzufügen.
+
+- Es gibt keine Loops: Gehaltene Klänge enden mit dem Sample, also lang genug aufnehmen.
+- Player auf Basis des Apple-Samplers ignorieren die SF2-Angabe, dass die Dynamik schon
+  in den Samples steckt. Leise Noten klingen dort leiser als in FluidSynth.
+- Eine SF2 fasst höchstens 4 GB und rund 8000 Stereo-Samples.
+
 ## Tests
 
 ```bash

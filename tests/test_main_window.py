@@ -171,3 +171,18 @@ def test_close_while_running_stops(make, monkeypatch):
     window.start_button.click()
     window.close()
     assert stopped == [True]
+
+
+def test_sf2_button_opens_dialog_for_samples_folder(make, tmp_path, monkeypatch):
+    from sampler.ui import main_window
+    opened = []
+
+    class FakeDialog:
+        def __init__(self, root, parent):
+            opened.append(root)
+
+        def exec(self):
+            pass
+    monkeypatch.setattr(main_window, "Sf2Dialog", FakeDialog)
+    make().sf2_button.click()
+    assert opened == [tmp_path / "Samples"]

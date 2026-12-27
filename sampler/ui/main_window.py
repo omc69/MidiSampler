@@ -17,6 +17,7 @@ from .. import devices, session
 from ..library import load_run
 from ..settings import (Patch, Settings, load_settings, notes, save_settings, validate,
                         velocities)
+from .sf2_dialog import Sf2Dialog
 from .worker import Worker
 
 _NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"]
@@ -192,6 +193,7 @@ class MainWindow(QMainWindow):
         self.test_button = QPushButton("Testnote")
         self.start_button = QPushButton("Aufnahme starten")
         self.stop_button = QPushButton("Stopp", enabled=False)
+        self.sf2_button = QPushButton("SF2 erstellen…")
         self.progress, self.status = QProgressBar(), QLabel()
         self.message = QLabel(wordWrap=True)
         self.message.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -207,7 +209,8 @@ class MainWindow(QMainWindow):
             box.setLayout(form)
             self._inputs.append(box)
             layout.addWidget(box)
-        layout.addLayout(_row(self.test_button, self.start_button, self.stop_button))
+        layout.addLayout(_row(self.test_button, self.start_button, self.stop_button,
+                              self.sf2_button))
         layout.addWidget(self.progress)
         layout.addWidget(self.status)
         layout.addWidget(self.message)
@@ -226,6 +229,7 @@ class MainWindow(QMainWindow):
         self.test_button.clicked.connect(self._play_test_note)
         self.start_button.clicked.connect(self._start_recording)
         self.stop_button.clicked.connect(self._stop.set)
+        self.sf2_button.clicked.connect(self._open_sf2_dialog)
         self.sample_list.itemDoubleClicked.connect(self._play_sample)
         for box in (self.audio_device, self.samplerate, self.channels):
             box.currentIndexChanged.connect(self._open_monitor)
@@ -375,7 +379,8 @@ class MainWindow(QMainWindow):
         show(value)
 
     def _set_running(self, running: bool) -> None:
-        for widget in (*self._inputs, self.test_button, self.start_button, self.sample_list):
+        for widget in (*self._inputs, self.test_button, self.start_button, self.sf2_button,
+                       self.sample_list):
             widget.setEnabled(not running)
         self.stop_button.setEnabled(running)
 
@@ -443,6 +448,9 @@ class MainWindow(QMainWindow):
             sd.play(*sf.read(item.data(Qt.ItemDataRole.UserRole), dtype="float32"))
         except (sf.SoundFileError, sd.PortAudioError) as error:
             self.show_error(f"Das Sample lässt sich nicht abspielen: {error}")
+
+    def _open_sf2_dialog(self) -> None:
+        Sf2Dialog(self._root() / "Samples", self).exec()
 
     def closeEvent(self, event) -> None:
         self._stop.set()
